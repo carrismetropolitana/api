@@ -730,7 +730,11 @@ This endpoint returns a variety of information about Carris Metropolitana's oper
 
 #### `GET /metrics/videowall/validations`
 
-This endpoint isn't documented yet.
+Returns passenger journey counts for each CM area and the whole network (`cm`). Counts include validations with status `0`, `4`, `5`, or `6` and successful banking taps (`is_ok = true`), with one passenger per tap regardless of `group_dimension`. These are journeys, not unique people.
+
+`today` covers the current operational day from 04:00 Europe/Lisbon until the resource timestamp. `last_week` covers the same interval seven days earlier. `_cm_total_valid_count` is the cumulative count for the whole CM network, from operational date **1 January of the current calendar year in Europe/Lisbon**, inclusive, through the resource timestamp. The total resets automatically each year; today and last week retain their full comparison windows across the year boundary. All counts query only `simplified_apex.validations` and `simplified_apex.banking_taps`, with `FINAL` to deduplicate transactions.
+
+The sync runs once per iteration (a 60-second delay after each iteration), and HTTP responses are cached for 60 seconds. `timestamp_resource` is the query cutoff; historical corrections are included on the next successful refresh. Failed refreshes retain the last successful payload and timestamp.
 
 <details>
 <summary> <b>Example Response:</b> (Click to expand)</summary>
@@ -745,7 +749,8 @@ This endpoint isn't documented yet.
     "_44_last_week_valid_count": 437,
     "_44_today_valid_count": 171,
     "_cm_last_week_valid_count": 2742,
-    "_cm_today_valid_count": 2472
+    "_cm_today_valid_count": 2472,
+    "_cm_total_valid_count": 340000000
   },
   "timestamp_resource": 1769750623943
 }

@@ -40,6 +40,7 @@ interface VideowallValidations {
 	// For the whole CM
 	_cm_last_week_valid_count: number
 	_cm_today_valid_count: number
+	_cm_total_valid_count: number
 
 	//
 }
@@ -57,10 +58,9 @@ export const videowallValidations = async () => {
 	// This takes in consideration the current time, as we want to compare today so far with the previous day so far, also.
 	// For example, today is monday 10h49. We want to compare the number of validations until 10h49 of today with the number of validations until 10h49 of last monday.
 
-	const currentOperationalDate = Dates
-		.now('Europe/Lisbon')
-		// .minus({ days: 7 })
-		.operational_date_int;
+	const now = Dates.now('Europe/Lisbon');
+	const currentOperationalDate = now.operational_date_int;
+	const currentYearStartOperationalDate = Number(`${now.calendar_date.slice(0, 4)}0101`);
 
 	const currentOperationalDateAsUnixTimestamp = Dates
 		.fromOperationalDateInt(currentOperationalDate, 'Europe/Lisbon')
@@ -68,13 +68,9 @@ export const videowallValidations = async () => {
 		.set({ hour: 4 })
 		.unix_milliseconds;
 
-	const currentOperationalDateAsUnixTimestampEnd = Dates
-		.now('Europe/Lisbon')
-		// .minus({ days: 7 })
-		.unix_milliseconds;
+	const currentOperationalDateAsUnixTimestampEnd = now.unix_milliseconds;
 
-	const previousOperationalDate = Dates
-		.now('Europe/Lisbon')
+	const previousOperationalDate = now
 		.minus({ days: 7 })
 		.operational_date_int;
 
@@ -84,9 +80,10 @@ export const videowallValidations = async () => {
 		.set({ hour: 4 })
 		.unix_milliseconds;
 
-	const previousUntilNowAsUnixTimestamp = Dates
-		.now('Europe/Lisbon')
+	// Rebase last week's wall time in Lisbon so DST changes don't shift the cutoff.
+	const previousUntilNowAsUnixTimestamp = now
 		.minus({ days: 7 })
+		.setZone('Europe/Lisbon', 'rebase_utc')
 		.unix_milliseconds;
 
 	//
@@ -113,6 +110,7 @@ export const videowallValidations = async () => {
 		// For the whole CM
 		_cm_last_week_valid_count: -1,
 		_cm_today_valid_count: -1,
+		_cm_total_valid_count: -1,
 
 	};
 
@@ -122,99 +120,98 @@ export const videowallValidations = async () => {
 	try {
 		const query = `
 			SELECT
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'LA77N'
 					AND created_at >= ${currentOperationalDateAsUnixTimestamp}
 					AND created_at <= ${currentOperationalDateAsUnixTimestampEnd}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _41_today_valid_count,
+				)) AS _41_today_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'LA77N'
 					AND created_at >= ${previousOperationalDateAsUnixTimestamp}
 					AND created_at <= ${previousUntilNowAsUnixTimestamp}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _41_last_week_valid_count,
+				)) AS _41_last_week_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'BNA17'
 					AND created_at >= ${currentOperationalDateAsUnixTimestamp}
 					AND created_at <= ${currentOperationalDateAsUnixTimestampEnd}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _42_today_valid_count,
+				)) AS _42_today_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'BNA17'
 					AND created_at >= ${previousOperationalDateAsUnixTimestamp}
 					AND created_at <= ${previousUntilNowAsUnixTimestamp}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _42_last_week_valid_count,
+				)) AS _42_last_week_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'YA15B'
 					AND created_at >= ${currentOperationalDateAsUnixTimestamp}
 					AND created_at <= ${currentOperationalDateAsUnixTimestampEnd}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _43_today_valid_count,
+				)) AS _43_today_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'YA15B'
 					AND created_at >= ${previousOperationalDateAsUnixTimestamp}
 					AND created_at <= ${previousUntilNowAsUnixTimestamp}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _43_last_week_valid_count,
+				)) AS _43_last_week_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'A2L1N'
 					AND created_at >= ${currentOperationalDateAsUnixTimestamp}
 					AND created_at <= ${currentOperationalDateAsUnixTimestampEnd}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _44_today_valid_count,
+				)) AS _44_today_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id = 'A2L1N'
 					AND created_at >= ${previousOperationalDateAsUnixTimestamp}
 					AND created_at <= ${previousUntilNowAsUnixTimestamp}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _44_last_week_valid_count,
+				)) AS _44_last_week_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id IN ('LA77N', 'BNA17', 'YA15B', 'A2L1N')
 					AND created_at >= ${currentOperationalDateAsUnixTimestamp}
 					AND created_at <= ${currentOperationalDateAsUnixTimestampEnd}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _cm_today_valid_count,
+				)) AS _cm_today_valid_count,
 
-				countIf(
+				toFloat64(countIf(
 					agency_id IN ('LA77N', 'BNA17', 'YA15B', 'A2L1N')
 					AND created_at >= ${previousOperationalDateAsUnixTimestamp}
 					AND created_at <= ${previousUntilNowAsUnixTimestamp}
-					AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				) AS _cm_last_week_valid_count
+				)) AS _cm_last_week_valid_count,
 
-			FROM simplified_apex.validations FINAL
+				toFloat64(countIf(operational_date >= ${currentYearStartOperationalDate})) AS _cm_total_valid_count
+
+			FROM (
+				SELECT agency_id, created_at, operational_date
+				FROM simplified_apex.validations FINAL
+				WHERE validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
+
+				UNION ALL
+
+				SELECT agency_id, created_at, operational_date
+				FROM simplified_apex.banking_taps FINAL
+				WHERE is_ok = true
+			)
 
 			WHERE
 				agency_id IN ('LA77N', 'BNA17', 'YA15B', 'A2L1N')
-				AND validation_status IN (${VALID_APEX_VALIDATION_STATUSES_SQL})
-				AND (
-					(
-						created_at >= ${currentOperationalDateAsUnixTimestamp}
-						AND created_at <= ${currentOperationalDateAsUnixTimestampEnd}
-					)
-					OR (
-						created_at >= ${previousOperationalDateAsUnixTimestamp}
-						AND created_at <= ${previousUntilNowAsUnixTimestamp}
-					)
-				);
+				AND operational_date >= ${Math.min(currentYearStartOperationalDate, previousOperationalDate)}
+				AND created_at <= ${currentOperationalDateAsUnixTimestampEnd};
 		`;
 
 		const queryResult = await labDb.queryFromString<VideowallValidations>(query);
 
+		if (!queryResult[0]) throw new Error('No videowall validation counts returned.');
 		Object.assign(responseResult, queryResult[0]);
+
+		if (Object.values(responseResult).some(count => !Number.isSafeInteger(count) || count < 0)) {
+			throw new Error('Invalid videowall validation counts.');
+		}
 	}
 	catch (err) {
 		console.log(err);
+		return;
 	}
 
 	//
@@ -222,7 +219,7 @@ export const videowallValidations = async () => {
 
 	const chacheableResource: CachedResource<typeof responseResult> = {
 		data: responseResult,
-		timestamp_resource: Dates.now('Europe/Lisbon').unix_milliseconds,
+		timestamp_resource: now.unix_milliseconds,
 	};
 
 	await SERVERDB.set(SERVERDB_KEYS.METRICS.VIDEOWALL.VALIDATIONS, JSON.stringify(chacheableResource));
